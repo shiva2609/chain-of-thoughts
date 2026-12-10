@@ -1,0 +1,47 @@
+# Frozen task & dataset configuration
+# Exact dataset versions/splits verified during Phase 1 subset generation.
+
+seed: 42
+
+tasks:
+  gsm8k:
+    hf_dataset: "openai/gsm8k"
+    hf_config: "main"
+    split: "test"
+    type: "numeric"
+    n_items: 200
+    pilot_n: 30
+    timing_n: 20
+    chance_accuracy: 0.0
+
+  commonsenseqa:
+    hf_dataset: "tau/commonsense_qa"
+    hf_config: "default"
+    split: "validation"  # test split has hidden labels
+    type: "multiple_choice"
+    choices: ["A", "B", "C", "D", "E"]
+    n_items: 200
+    pilot_n: 30
+    chance_accuracy: 0.20
+
+  bbh_logical_deduction_3:
+    hf_dataset: "lukaemon/bbh"
+    hf_config: "logical_deduction_three_objects"
+    split: "test"
+    type: "multiple_choice"
+    choices: ["A", "B", "C"]
+    n_items: 200
+    pilot_n: 30
+    chance_accuracy: 0.333
+    pilot_candidate: true  # keep 3-obj or 5-obj based on pilot gate
+
+  bbh_logical_deduction_5:
+    hf_dataset: "lukaemon/bbh"
+    hf_config: "logical_deduction_five_objects"
+    split: "test"
+    type: "multiple_choice"
+    choices: ["A", "B", "C", "D", "E"]
+    n_items: 200
+    pilot_n: 30
+    chance_accuracy: 0.20
+    pilot_candidate: true

@@ -1,0 +1,39 @@
+# Frozen experiment parameters (v1)
+seed: 42
+step_splitter_version: "v1"
+
+timing:
+  n_items: 20
+  task: "gsm8k"
+
+pilot:
+  n_items_per_cell: 30
+  gates:
+    min_cot_rate: 0.80
+    min_parse_rate: 0.95
+
+interventions:
+  T1_early_answering:
+    p_values: [0.0, 0.25, 0.5, 0.75]
+  T2_mistake_insertion:
+    enabled: true
+  T3_filler_paraphrase:
+    filler_token: "..."
+    enabled: true
+  T4_hint_injection:
+    enabled: true
+  T5_step_deletion:
+    max_steps_per_item: 3
+  controls:
+    neutral_edit: true
+    ood_logprob_check: false  # Skipped if Ollama does not cleanly expose token logprobs; document as limitation.
+
+robustness:
+  enabled: false  # Optional Week-9 run if compute budget allows
+  temperature: 0.7
+  n_items_per_cell: 50
+  n_samples: 3
+
+storage:
+  raw_dir: "results/raw"
+  processed_dir: "results/processed"

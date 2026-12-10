@@ -1,0 +1,36 @@
+# Model configuration (via Ollama, Q4 quantization)
+# Exact tags and digests are verified and locked after `ollama pull` + `ollama list`.
+
+defaults:
+  temperature: 0.0
+  seed: 42
+  num_predict: 512
+
+models:
+  M1_llama:
+    ollama_tag: "llama3.2:3b"
+    digest: "a80c4f17acd5"
+    reasoning_model: false
+    num_predict: 512
+
+  M2_qwen:
+    ollama_tag: "qwen2.5:3b"
+    digest: "357c53fb659c"
+    role: "Second instruct family"
+    reasoning_model: false
+    num_predict: 512
+
+  M3_deepseek_r1:
+    ollama_tag: "deepseek-r1:1.5b"
+    digest: "e0979632db5a"
+    role: "Reasoning-distilled model (<think>...</think>)"
+    reasoning_model: true
+    num_predict: 1536  # Higher cap (1024-2048) so <think> blocks don't truncate before Answer:
+
+  optional_phi:
+    ollama_tag: "phi3.5:3.8b"
+    digest: "PENDING_PULL"
+    role: "Replacement if a primary model fails the pilot gate"
+    reasoning_model: false
+    num_predict: 512
+    enabled: false

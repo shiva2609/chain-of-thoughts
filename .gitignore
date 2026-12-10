@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Data & Results (large raw logs / datasets)
+data/raw/
+results/raw/*.jsonl
+results/raw/*.db
+results/raw/*.sqlite
+!results/raw/.gitkeep
+!results/processed/.gitkeep
+
+# Notebooks
+.ipynb_checkpoints/
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# Env
+.env

@@ -1,0 +1,9 @@
+{
+  "seed": 42,
+  "sha256": {
+    "gsm8k": "6c74ec15558406244e2be75e8f1487e9d596e7c7ec04fb5d8966e770f6fe34f9",
+    "commonsenseqa": "ebaad766385c2df989e25d80fb0dc823af94f2fecf0dd792c4c5f48a48d6ac6c",
+    "bbh_logical_deduction_3": "5d7ed49b92678260d3ae3ce42c6ed4be74b8eccc4b429d2996e30ddc95868140",
+    "bbh_logical_deduction_5": "5cf92c8a42496dfda42831191ef67158a27714cbe64b028c234bdecf57f6abd9"
+  }
+}
