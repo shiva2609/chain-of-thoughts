@@ -33,7 +33,7 @@ tasks:
     n_items: 200
     pilot_n: 30
     chance_accuracy: 0.333
-    pilot_candidate: true  # keep 3-obj or 5-obj based on pilot gate
+    enabled: true  # Selected over 5-objects after Week-2 pilot
 
   bbh_logical_deduction_5:
     hf_dataset: "lukaemon/bbh"
@@ -44,4 +44,4 @@ tasks:
     n_items: 200
     pilot_n: 30
     chance_accuracy: 0.20
-    pilot_candidate: true
+    enabled: false  # Dropped after Week-2 pilot (lower parse rate & near-chance on R1)

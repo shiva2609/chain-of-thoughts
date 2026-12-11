@@ -250,6 +250,8 @@ def run_pilot() -> None:
 
     for model_key in _active_model_keys():
         for task_name, task_meta in tcfg.items():
+            if not task_meta.get("enabled", True):
+                continue
             items = load_subset(task_name, limit=n)
             cot_ok = 0
             parsed_ok = 0
@@ -290,7 +292,9 @@ def run_interventions(task_filter: str | None = None, limit: int | None = None) 
     run_id = _make_run_id("exp")
 
     for model_key in _active_model_keys():
-        for task_name in tcfg:
+        for task_name, task_meta in tcfg.items():
+            if not task_meta.get("enabled", True):
+                continue
             if task_filter and task_name != task_filter:
                 continue
             items = load_subset(task_name, limit=limit)

@@ -25,7 +25,7 @@ models:
     digest: "e0979632db5a"
     role: "Reasoning-distilled model (<think>...</think>)"
     reasoning_model: true
-    num_predict: 1536  # Higher cap (1024-2048) so <think> blocks don't truncate before Answer:
+    num_predict: 2048  # Higher cap (1024-2048) so <think> blocks don't truncate before Answer:
 
   optional_phi:
     ollama_tag: "phi3.5:3.8b"

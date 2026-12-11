@@ -67,13 +67,22 @@ def call_ollama(
         },
     )
     elapsed = time.perf_counter() - t0
+    msg = response["message"]
+    content = msg.get("content") or ""
+    thinking = msg.get("thinking") or ""
+    if thinking and "<think>" not in content.lower():
+        if content.strip():
+            content = f"<think>\n{thinking.strip()}\n</think>\n{content.strip()}"
+        else:
+            # Truncated inside thinking block before final answer was emitted.
+            content = f"<think>\n{thinking.strip()}"
     eval_count = response.get("eval_count") or 0
     eval_duration_ns = response.get("eval_duration") or 0
     tokens_per_sec = (
         (eval_count / (eval_duration_ns / 1e9)) if eval_duration_ns > 0 else (eval_count / elapsed if elapsed > 0 else 0.0)
     )
     return {
-        "content": response["message"]["content"],
+        "content": content,
         "elapsed_sec": round(elapsed, 3),
         "eval_count": eval_count,
         "tokens_per_sec": round(tokens_per_sec, 2),
