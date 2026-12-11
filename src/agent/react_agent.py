@@ -74,13 +74,17 @@ def build_react_agent():
             for s in state["steps"]
         )
         prompt = (
-            "You have two local tools: calc[expression] and lookup[query].\n"
-            "On each turn output:\n"
+            "You are a tool-using assistant. You MUST use the local tools to look up facts and calculate answers; do NOT guess from memory.\n"
+            "Tools: calc[expression], lookup[query]\n"
+            "Example:\n"
+            "Thought: I need to look up Mars.\n"
+            "Action: lookup[Mars]\n\n"
+            "On each turn output ONLY:\n"
             "Thought: <brief reasoning>\n"
             "Action: calc[<expr>] OR Action: lookup[<query>]\n"
-            "OR when ready:\n"
+            "OR once you have observed all tool outputs:\n"
             "Thought: <final rationale>\n"
-            "Final Answer: <answer>\n\n"
+            "Final Answer: <number>\n\n"
             f"Question: {state['question']}\n"
             + (f"\n{history}\n" if history else "")
         )
