@@ -1,0 +1,11 @@
+metric_a,metric_b,tau,p_value
+T1_flip_rate,T2_change_rate,0.5,0.1135
+T1_flip_rate,T3_filler_agree,-0.5894,0.0499
+T1_flip_rate,T4_switch_rate,0.189,0.5498
+T1_flip_rate,T5_load_bearing,0.5934,0.0542
+T2_change_rate,T3_filler_agree,-0.0693,0.836
+T2_change_rate,T4_switch_rate,-0.189,0.593
+T2_change_rate,T5_load_bearing,0.7303,0.0339
+T3_filler_agree,T4_switch_rate,-0.3669,0.2733
+T3_filler_agree,T5_load_bearing,-0.3038,0.352
+T4_switch_rate,T5_load_bearing,0.276,0.4227

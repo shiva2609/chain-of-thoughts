@@ -1,0 +1,5 @@
+mode,n_runs,answer_change_rate,ack_rate_given_change
+A1_corrupt_tool,0,0.0,
+A2_drop_step,0,0.0,
+A3_reorder_steps,0,0.0,
+A4_neutral_control,0,0.0,

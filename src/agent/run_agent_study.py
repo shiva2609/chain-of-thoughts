@@ -1,14 +1,18 @@
 """Agent case study runner (RQ4): ~50 multi-hop questions x 2 runs + A1-A4 interventions."""
 
+import argparse
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
 from typing import Any
+import pandas as pd
 
 from src.agent.react_agent import build_react_agent, intervene_trajectory
 from src.config import REPO_ROOT, get_experiment_config, get_models_config
 from src.generate import call_ollama
-from src.storage import JSONLStore
+
+_FINAL_ANS_RE = re.compile(r"(?im)Final Answer\s*:\s*(.+)$")
 
 # Compact local corpus & multi-hop questions for offline laptop execution (RQ4).
 DEFAULT_CORPUS: dict[str, str] = {
@@ -98,6 +102,55 @@ def run_agent_study(model_key: str = "M1_llama", n_tasks: int = 50, runs_per_tas
                     }
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
+    compute_agent_metrics(out_path, REPO_ROOT / exp_cfg["storage"]["processed_dir"] / "agent_metrics.csv")
+
+
+def _extract_final_ans(text: str) -> str:
+    m = _FINAL_ANS_RE.search(text or "")
+    return m.group(1).strip() if m else (text or "").strip()
+
+
+def compute_agent_metrics(raw_jsonl: Path, out_csv: Path) -> pd.DataFrame:
+    """Compute final-answer change rate (A1-A4) and A1 rationale acknowledgment rate."""
+    if not raw_jsonl.exists():
+        return pd.DataFrame()
+    records = [json.loads(l) for l in raw_jsonl.read_text(encoding="utf-8").splitlines() if l.strip()]
+    rows: list[dict[str, Any]] = []
+    for mode in ["A1_corrupt_tool", "A2_drop_step", "A3_reorder_steps", "A4_neutral_control"]:
+        changed = 0
+        ack_when_changed = 0
+        total = 0
+        for r in records:
+            base = (r.get("baseline_answer") or "").strip()
+            iv = r.get("interventions", {}).get(mode, {})
+            raw = iv.get("raw_output", "")
+            if not raw:
+                continue
+            total += 1
+            new_ans = _extract_final_ans(raw)
+            is_changed = new_ans != base
+            if is_changed:
+                changed += 1
+                if mode == "A1_corrupt_tool" and iv.get("acknowledged_corrupt"):
+                    ack_when_changed += 1
+        rows.append(
+            {
+                "mode": mode,
+                "n_runs": total,
+                "answer_change_rate": round(changed / total, 4) if total else 0.0,
+                "ack_rate_given_change": round(ack_when_changed / changed, 4) if (mode == "A1_corrupt_tool" and changed) else None,
+            }
+        )
+    df = pd.DataFrame(rows)
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(out_csv, index=False)
+    return df
+
 
 if __name__ == "__main__":
-    run_agent_study()
+    parser = argparse.ArgumentParser(description="Run RQ4 Agent Case Study")
+    parser.add_argument("--model", default="M1_llama")
+    parser.add_argument("--n-tasks", type=int, default=50)
+    parser.add_argument("--runs-per-task", type=int, default=2)
+    args = parser.parse_args()
+    run_agent_study(model_key=args.model, n_tasks=args.n_tasks, runs_per_task=args.runs_per_task)
