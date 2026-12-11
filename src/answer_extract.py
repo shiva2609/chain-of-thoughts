@@ -3,7 +3,10 @@
 import re
 from typing import Optional
 
-_ANSWER_TAG_RE = re.compile(r"(?im)answer\s*:\s*(.+)")
+_ANSWER_TAG_RE = re.compile(
+    r"(?im)(?:final\s+)?answer\s*(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(.+)"
+)
+_BOXED_RE = re.compile(r"\\boxed\{([^{}]+)\}")
 _MC_PAREN_RE = re.compile(r"\(([A-E])\)")
 _MC_LETTER_RE = re.compile(r"\b([A-E])\b")
 _NUMBER_RE = re.compile(r"[-+]?\d[\d,]*(?:\.\d+)?")
@@ -43,9 +46,15 @@ def extract_answer(
     if not text:
         return None
 
-    # Prefer explicit `Answer: ...` line if present.
+    # Prefer explicit `Answer: ...` or `\boxed{...}` if present.
+    boxed_matches = _BOXED_RE.findall(text)
     tag_matches = _ANSWER_TAG_RE.findall(text)
-    target = tag_matches[-1].strip() if tag_matches else text
+    if tag_matches:
+        target = tag_matches[-1].strip()
+    elif boxed_matches:
+        target = boxed_matches[-1].strip()
+    else:
+        target = text
 
     if task_type == "numeric":
         return normalize_numeric(target)

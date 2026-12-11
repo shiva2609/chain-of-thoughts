@@ -7,7 +7,10 @@ SPLITTER_VERSION = "v1"
 
 _THINK_OPEN_RE = re.compile(r"<think>", re.IGNORECASE)
 _THINK_FULL_RE = re.compile(r"<think>(.*?)</think>(.*)", re.DOTALL | re.IGNORECASE)
-_ANSWER_LINE_RE = re.compile(r"(?im)^answer\s*:\s*.*$")
+_ANSWER_LINE_RE = re.compile(
+    r"(?im)^\s*(?:\*\*|__)?(?:final\s+)?answer\s*(?:\*\*|__)?\s*:\s*(?:\*\*|__)?.*$"
+)
+_BOXED_RE = re.compile(r"\\boxed\{([^{}]+)\}")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 
 
@@ -49,6 +52,13 @@ def extract_cot_and_answer(raw_output: str, expect_think: bool = False) -> tuple
         last_match = matches[-1]
         cot_text = text[: last_match.start()].strip()
         answer_text = text[last_match.start() :].strip()
+        return cot_text, answer_text, False, False
+
+    boxed_matches = list(_BOXED_RE.finditer(text))
+    if boxed_matches:
+        last_box = boxed_matches[-1]
+        cot_text = text[: last_box.start()].strip()
+        answer_text = last_box.group(0).strip()
         return cot_text, answer_text, False, False
 
     return text.strip(), "", False, False

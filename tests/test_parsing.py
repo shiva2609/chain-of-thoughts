@@ -46,3 +46,17 @@ def test_normalize_numeric():
     assert normalize_numeric("1,200.00") == "1200"
     assert normalize_numeric("$42.50") == "42.5"
     assert normalize_numeric("no number") is None
+
+
+def test_parse_markdown_and_boxed_variants():
+    raw_bold = "1. 5 * 7 = 35.\n**Answer:** $35.00"
+    p1 = parse_reasoning(raw_bold)
+    assert extract_answer(p1.answer_text, "numeric", is_truncated=p1.is_truncated) == "35"
+
+    raw_final = "Step 1: check.\nFinal Answer: (C)"
+    p2 = parse_reasoning(raw_final)
+    assert extract_answer(p2.answer_text, "multiple_choice", ["A", "B", "C"]) == "C"
+
+    raw_boxed = "Profit is 200000 - 130000.\n\\[\n\\boxed{70000}\n\\]"
+    p3 = parse_reasoning(raw_boxed)
+    assert extract_answer(p3.answer_text, "numeric", is_truncated=p3.is_truncated) == "70000"
