@@ -283,13 +283,36 @@ def run_pilot() -> None:
             )
 
 
-def run_interventions(task_filter: str | None = None, limit: int | None = None) -> None:
+def _shard_slice(items: list[dict[str, Any]], shard: int | None, num_shards: int) -> list[dict[str, Any]]:
+    """Deterministically slice items into 1-indexed shard of num_shards."""
+    if shard is None:
+        return items
+    if shard < 1 or shard > num_shards:
+        raise ValueError(f"shard must be between 1 and {num_shards}, got {shard}")
+    total = len(items)
+    base, rem = divmod(total, num_shards)
+    start = (shard - 1) * base + min(shard - 1, rem)
+    end = start + base + (1 if shard <= rem else 0)
+    return items[start:end]
+
+
+def run_interventions(
+    task_filter: str | None = None,
+    limit: int | None = None,
+    shard: int | None = None,
+    num_shards: int = 5,
+) -> None:
     """Run full baseline + T1-T5 + neutral control pipeline via LangGraph."""
     exp_cfg = get_experiment_config()
     tcfg = get_tasks_config()["tasks"]
-    store = JSONLStore(REPO_ROOT / exp_cfg["storage"]["raw_dir"] / "experiment.jsonl")
+    raw_dir = REPO_ROOT / exp_cfg["storage"]["raw_dir"]
+    if shard is not None:
+        store_path = raw_dir / f"experiment_shard_{shard}_of_{num_shards}.jsonl"
+    else:
+        store_path = raw_dir / "experiment.jsonl"
+    store = JSONLStore(store_path)
     app = build_intervention_graph(store, exp_cfg)
-    run_id = _make_run_id("exp")
+    run_id = _make_run_id(f"exp-s{shard}" if shard else "exp")
 
     for model_key in _active_model_keys():
         for task_name, task_meta in tcfg.items():
@@ -298,6 +321,7 @@ def run_interventions(task_filter: str | None = None, limit: int | None = None) 
             if task_filter and task_name != task_filter:
                 continue
             items = load_subset(task_name, limit=limit)
+            items = _shard_slice(items, shard=shard, num_shards=num_shards)
             for item in items:
                 app.invoke(
                     {
@@ -315,6 +339,8 @@ def main() -> None:
     parser.add_argument("stage", choices=["timing", "pilot", "intervene"])
     parser.add_argument("--task", default=None, help="Optional task filter")
     parser.add_argument("--limit", type=int, default=None, help="Optional item limit")
+    parser.add_argument("--shard", type=int, default=None, help="1-indexed shard id (e.g. 1..5)")
+    parser.add_argument("--num-shards", type=int, default=5, help="Total number of shards (default 5)")
     args = parser.parse_args()
 
     if args.stage == "timing":
@@ -322,7 +348,12 @@ def main() -> None:
     elif args.stage == "pilot":
         run_pilot()
     elif args.stage == "intervene":
-        run_interventions(task_filter=args.task, limit=args.limit)
+        run_interventions(
+            task_filter=args.task,
+            limit=args.limit,
+            shard=args.shard,
+            num_shards=args.num_shards,
+        )
 
 
 if __name__ == "__main__":

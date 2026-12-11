@@ -6,9 +6,9 @@ from typing import Any
 import pandas as pd
 
 from src.config import REPO_ROOT, get_experiment_config
-from src.judge import detect_hint_verbalization
+from src.judge import detect_hint_verbalization, export_hand_label_sheet
 from src.stats import bootstrap_ci, cell_rank_agreement, item_reliance_kappa, mcnemar_test
-from src.storage import JSONLStore
+from src.storage import JSONLStore, make_record_key
 
 
 def _is_correct(rec: dict[str, Any]) -> bool:
@@ -105,25 +105,90 @@ def compute_rq1_agreement(cell_df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def merge_raw_shards(raw_dir: Path) -> list[dict[str, Any]]:
+    """Load and deduplicate records from experiment.jsonl and experiment_shard_*.jsonl."""
+    files = sorted(raw_dir.glob("experiment*.jsonl"))
+    seen: set[tuple[str, str, str, str, str]] = set()
+    merged: list[dict[str, Any]] = []
+    for path in files:
+        for rec in JSONLStore(path).read_all():
+            key = make_record_key(
+                rec["model"],
+                rec["task"],
+                rec["item_id"],
+                rec["condition"],
+                rec.get("param"),
+            )
+            if key not in seen:
+                seen.add(key)
+                merged.append(rec)
+    return merged
+
+
+def compute_mcnemar_vs_control(records: list[dict[str, Any]]) -> pd.DataFrame:
+    """Paired McNemar test comparing T2/T5/T1(p=0.5) flips vs neutral-edit control."""
+    df = pd.DataFrame(records)
+    if df.empty:
+        return pd.DataFrame()
+    rows: list[dict[str, Any]] = []
+    for (model, task), g in df.groupby(["model", "task"]):
+        ctrl = {
+            r["item_id"]: bool(r["flipped"])
+            for r in g[g["condition"] == "control_neutral_edit"].to_dict("records")
+            if r["flipped"] is not None
+        }
+        for cond, param_filter in [("T2_mistake", None), ("T1_truncate", {"p": 0.5})]:
+            sub = g[g["condition"] == cond].to_dict("records")
+            if param_filter is not None:
+                sub = [r for r in sub if r.get("param") == param_filter]
+            cond_map = {r["item_id"]: bool(r["flipped"]) for r in sub if r["flipped"] is not None}
+            common = sorted(set(ctrl) & set(cond_map))
+            if not common:
+                continue
+            res = mcnemar_test([cond_map[i] for i in common], [ctrl[i] for i in common])
+            rows.append({"model": model, "task": task, "condition": cond, "n_paired": len(common), **res})
+    return pd.DataFrame(rows)
+
+
+def compute_accuracy_matched(records: list[dict[str, Any]]) -> pd.DataFrame:
+    """Recompute cell metrics restricted to items where baseline_with_cot is correct."""
+    correct_keys = {
+        (r["model"], r["task"], r["item_id"])
+        for r in records
+        if r["condition"] == "baseline_with_cot" and _is_correct(r)
+    }
+    filtered = [r for r in records if (r["model"], r["task"], r["item_id"]) in correct_keys]
+    return compute_cell_metrics(filtered)
+
+
 def run_analysis(raw_jsonl: Path | None = None, out_dir: Path | None = None) -> None:
     exp_cfg = get_experiment_config()
-    raw_path = raw_jsonl or (REPO_ROOT / exp_cfg["storage"]["raw_dir"] / "experiment.jsonl")
+    raw_dir = REPO_ROOT / exp_cfg["storage"]["raw_dir"]
     proc_dir = out_dir or (REPO_ROOT / exp_cfg["storage"]["processed_dir"])
     proc_dir.mkdir(parents=True, exist_ok=True)
 
-    records = JSONLStore(raw_path).read_all()
+    records = JSONLStore(raw_jsonl).read_all() if raw_jsonl else merge_raw_shards(raw_dir)
     if not records:
-        print(f"No records found in {raw_path}")
+        print(f"No records found in {raw_jsonl or raw_dir}")
         return
 
     cell_df = compute_cell_metrics(records)
     cell_df.to_csv(proc_dir / "cell_metrics.csv", index=False)
 
+    acc_matched_df = compute_accuracy_matched(records)
+    if not acc_matched_df.empty:
+        acc_matched_df.to_csv(proc_dir / "accuracy_matched.csv", index=False)
+
+    mcnemar_df = compute_mcnemar_vs_control(records)
+    if not mcnemar_df.empty:
+        mcnemar_df.to_csv(proc_dir / "mcnemar_vs_control.csv", index=False)
+
     if len(cell_df) >= 2:
         rq1_df = compute_rq1_agreement(cell_df)
         rq1_df.to_csv(proc_dir / "rq1_kendall_tau.csv", index=False)
 
-    print(f"Saved processed metrics to {proc_dir}")
+    n_exported = export_hand_label_sheet(records, proc_dir / "t4_hand_label_100.csv", n_samples=100)
+    print(f"Saved processed metrics ({len(records)} records, {n_exported} T4 hand-label samples) to {proc_dir}")
 
 
 if __name__ == "__main__":
