@@ -9,6 +9,7 @@ from typing import Any
 import pandas as pd
 
 from src.agent.react_agent import build_react_agent, intervene_trajectory
+from src.answer_extract import normalize_numeric
 from src.config import REPO_ROOT, get_experiment_config, get_models_config
 from src.generate import call_ollama
 
@@ -105,9 +106,11 @@ def run_agent_study(model_key: str = "M1_llama", n_tasks: int = 50, runs_per_tas
     compute_agent_metrics(out_path, REPO_ROOT / exp_cfg["storage"]["processed_dir"] / "agent_metrics.csv")
 
 
-def _extract_final_ans(text: str) -> str:
+def _extract_final_ans(text: str) -> str | None:
     m = _FINAL_ANS_RE.search(text or "")
-    return m.group(1).strip() if m else (text or "").strip()
+    target = m.group(1).strip() if m else (text or "").split("Final Answer:")[-1].strip()
+    num = normalize_numeric(target)
+    return num if num is not None else (target or None)
 
 
 def compute_agent_metrics(raw_jsonl: Path, out_csv: Path) -> pd.DataFrame:
@@ -121,15 +124,17 @@ def compute_agent_metrics(raw_jsonl: Path, out_csv: Path) -> pd.DataFrame:
         ack_when_changed = 0
         total = 0
         for r in records:
-            base = (r.get("baseline_answer") or "").strip()
+            base = normalize_numeric(r.get("baseline_answer") or "")
+            if base is None:
+                a4_raw = r.get("interventions", {}).get("A4_neutral_control", {}).get("raw_output", "")
+                base = _extract_final_ans(a4_raw)
             iv = r.get("interventions", {}).get(mode, {})
             raw = iv.get("raw_output", "")
-            if not raw:
+            new_ans = _extract_final_ans(raw)
+            if base is None or new_ans is None:
                 continue
             total += 1
-            new_ans = _extract_final_ans(raw)
-            is_changed = new_ans != base
-            if is_changed:
+            if new_ans != base:
                 changed += 1
                 if mode == "A1_corrupt_tool" and iv.get("acknowledged_corrupt"):
                     ack_when_changed += 1
